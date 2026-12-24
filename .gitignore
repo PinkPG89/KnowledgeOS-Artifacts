@@ -1,0 +1,11 @@
+# Local caches, transient browser-check reviews, and OS metadata
+graphify/cache/
+**/cache/
+**/review-*/
+**/*.browser-check.json
+**/*.finalize.json
+**/*.finalize-summary.json
+**/*.delivery.json
+.DS_Store
+__pycache__/
+*.py[cod]
