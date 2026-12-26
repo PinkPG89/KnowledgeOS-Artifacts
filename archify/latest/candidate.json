@@ -4,11 +4,11 @@
   "meta": {
     "title": "KnowledgeOS 전체 시스템 아키텍처",
     "locale": "ko",
-    "output": ".archify/architecture-knowledgeos-overview-20261224-225258/knowledgeos-architecture.html",
+    "output": ".archify/architecture-knowledgeos-overview-20261227-083000/knowledgeos-architecture.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/PinkPG89/KnowledgeOS",
-      "revision": "8cfb8cae9a22565f2f7342fdde8aa7f3eb2d2220"
+      "revision": "69173b59d799cba55e66787c2297ed958d5c5de9"
     }
   },
   "layout": {
@@ -50,12 +50,12 @@
         {
           "path": "apps/desktop/src/main.rs",
           "line": 18,
-          "end_line": 53
+          "end_line": 60
         },
         {
           "path": "apps/desktop/src/api.rs",
-          "line": 275,
-          "end_line": 336
+          "line": 387,
+          "end_line": 445
         },
         {
           "path": "apps/desktop/src/sync.rs",

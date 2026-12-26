@@ -28,10 +28,10 @@ KnowledgeOS-Artifacts/
 ### 1. 산출물 갱신 및 푸시 (리눅스 서버 또는 Mac mini)
 
 ```bash
-# (선택) Graphify 산출물을 KnowledgeOS 메인 저장소 기준으로 재생성
-python3 graphify/build.py --repo ../KnowledgeOS --out graphify/latest
+# (선택) Graphify 산출물을 KnowledgeOS 메인 저장소 기준으로 재생성 (uv로 graphifyy 자동 실행)
+uv run --python 3.12 --with graphifyy graphify/build.py --repo ../KnowledgeOS --out graphify/latest
 
-# 메인 저장소의 최신 .archify / graphify-out 산출물을 latest/로 동기화
+# 메인 저장소의 최신 .archify / graphify-out 산출물을 latest/로 동기화 (--archify-only / --graphify-only 지원)
 ./scripts/sync-from-knowledgeos.sh ../KnowledgeOS
 
 # 변경 확인 후 커밋·푸시

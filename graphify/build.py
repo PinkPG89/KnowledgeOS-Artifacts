@@ -4,17 +4,22 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 from subprocess import check_output
+import tempfile
+import shutil
 
-TEST_PATH_MARKERS = ("/tests/", "/__tests__/", "\\tests\\", "\\__tests__\\")
+TEST_PATH_MARKERS = ("/tests/", "/__tests__/", "/src/test/", "\\tests\\", "\\__tests__\\", "\\src\\test\\")
+EXCLUDED_FILENAMES = {"package-lock.json", "tsconfig.vitest.json", "vitest.config.ts"}
 
 VIS_NETWORK_VERSION = "9.1.9"
 VIS_NETWORK_SHA256 = "f53f833ddb9bf97efe856bb0637d4fe88f39e39999c7e94a4b8afc8de8a1a2e5"
 VENDOR_VIS_NETWORK = Path(__file__).resolve().parent / "vendor" / "vis-network.min.js"
 CDN_SCRIPT_PATTERN = re.compile(
-    r'<script\s+src="https://unpkg\.com/vis-network[^"]*"[^>]*></script>'
+    r'<script\s+src="https://unpkg\.com/vis-network[^"]*"[^>]*>\s*</script>',
+    re.DOTALL,
 )
 CSP_META_TAG = (
     '<meta http-equiv="Content-Security-Policy" '
@@ -23,30 +28,33 @@ CSP_META_TAG = (
     'object-src \'none\'; base-uri \'none\'">'
 )
 
-OLD_SHOW_INFO = """function showInfo(nodeId) {
-  const n = nodesDS.get(nodeId);
-  if (!n) return;
-  const neighborIds = network.getConnectedNodes(nodeId);
-  const neighborItems = neighborIds.map(nid => {
-    const nb = nodesDS.get(nid);
-    const color = nb ? nb.color.background : '#555';
-    return `<span class="neighbor-link" style="border-left-color:${color}" onclick="focusNode('${nid}')">${nb ? nb.label : nid}</span>`;
-  }).join('');
-  document.getElementById('info-content').innerHTML = `
-    <div class="field"><b>${n.label}</b></div>
-    <div class="field">Type: ${n._file_type || 'unknown'}</div>
-    <div class="field">Community: ${n._community_name}</div>
-    <div class="field">Source: ${n._source_file || '-'}</div>
-    <div class="field">Degree: ${n._degree}</div>
-    ${neighborIds.length ? `<div class="field" style="margin-top:8px;color:#aaa;font-size:11px">Neighbors (${neighborIds.length})</div><div id="neighbors-list">${neighborItems}</div>` : ''}
-  `;
-}"""
+SHOW_INFO_PATTERN = re.compile(
+    r"function showInfo\(nodeId\)\s*\{.*?document\.getElementById\('info-content'\)\.innerHTML\s*=\s*[^;]+;\s*\}",
+    re.DOTALL,
+)
+
+EMPTY_INFO_PATTERN = re.compile(
+    r"""document\.getElementById\('info-content'\)\.innerHTML\s*=\s*'<span class="empty">Click a node to inspect it</span>';"""
+)
+
+SEARCH_CLEAR_PATTERN = re.compile(r"searchResults\.innerHTML\s*=\s*'';")
+
+LEGEND_ITEM_PATTERN = re.compile(
+    r"""item\.innerHTML\s*=\s*`<div class="legend-dot" style="background:\$\{c\.color\}"></div>\s*<span class="legend-label">\$\{c\.label\}</span>\s*<span class="legend-count">\$\{c\.count\}</span>`;""",
+    re.DOTALL,
+)
 
 SAFE_SHOW_INFO = """function showInfo(nodeId) {
   const n = nodesDS.get(nodeId);
   if (!n) return;
   const infoEl = document.getElementById('info-content');
   infoEl.textContent = '';
+
+  const fileType = n.file_type ?? n._file_type;
+  const communityName = n.community_name ?? n._community_name ?? '';
+  const sourceFile = n.source_file ?? n._source_file;
+  const degree = n.degree ?? n._degree;
+  const isMetaNode = !fileType && !sourceFile;
 
   const titleField = document.createElement('div');
   titleField.className = 'field';
@@ -55,12 +63,18 @@ SAFE_SHOW_INFO = """function showInfo(nodeId) {
   titleField.appendChild(bold);
   infoEl.appendChild(titleField);
 
-  const metaRows = [
-    ['Type', n._file_type || 'unknown'],
-    ['Community', n._community_name],
-    ['Source', n._source_file || '-'],
-    ['Degree', n._degree],
-  ];
+  const metaRows = [];
+  if (!isMetaNode) {
+    metaRows.push(['Type', fileType || 'unknown']);
+  }
+  metaRows.push(['Community', communityName]);
+  if (!isMetaNode) {
+    metaRows.push(['Source', sourceFile || '-']);
+  } else if (n.member_count !== undefined && n.member_count !== null) {
+    metaRows.push(['Members', n.member_count]);
+  }
+  metaRows.push(['Degree', degree]);
+
   metaRows.forEach(([key, val]) => {
     const row = document.createElement('div');
     row.className = 'field';
@@ -73,7 +87,7 @@ SAFE_SHOW_INFO = """function showInfo(nodeId) {
     const header = document.createElement('div');
     header.className = 'field';
     header.style.marginTop = '8px';
-    header.style.color = '#aaa';
+    header.style.color = 'var(--text-2, #aaa)';
     header.style.fontSize = '11px';
     header.textContent = `Neighbors (${neighborIds.length})`;
     infoEl.appendChild(header);
@@ -86,6 +100,7 @@ SAFE_SHOW_INFO = """function showInfo(nodeId) {
       const span = document.createElement('span');
       span.className = 'neighbor-link';
       span.style.borderLeftColor = color;
+      span.dataset.nid = String(nid);
       span.textContent = String(nb ? nb.label : nid);
       span.addEventListener('click', () => focusNode(nid));
       list.appendChild(span);
@@ -94,11 +109,16 @@ SAFE_SHOW_INFO = """function showInfo(nodeId) {
   }
 }"""
 
-OLD_LEGEND_ITEM = """  item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
-    <span class="legend-label">${c.label}</span>
-    <span class="legend-count">${c.count}</span>`;"""
+SAFE_EMPTY_INFO = """{
+      const infoEl = document.getElementById('info-content');
+      infoEl.textContent = '';
+      const emptySpan = document.createElement('span');
+      emptySpan.className = 'empty';
+      emptySpan.textContent = 'Click a node to inspect it';
+      infoEl.appendChild(emptySpan);
+    }"""
 
-SAFE_LEGEND_ITEM = """  const dot = document.createElement('div');
+SAFE_LEGEND_ITEM = """const dot = document.createElement('div');
   dot.className = 'legend-dot';
   dot.style.background = c.color;
   const labelSpan = document.createElement('span');
@@ -121,23 +141,53 @@ def load_verified_vis_network() -> str:
     return raw.decode("utf-8").replace("</script>", "<\\/script>")
 
 
+def verify_sanitized_html(html_text: str) -> None:
+    """Fail closed if unsafe sinks, CDN scripts, or missing CSP remain in graph.html."""
+    vis_marker = f"/* vendored vis-network@{VIS_NETWORK_VERSION} sha256:{VIS_NETWORK_SHA256} */"
+    is_large_canvas = 'id="graphify-payload"' in html_text
+    if not is_large_canvas and vis_marker not in html_text:
+        raise RuntimeError(
+            "graph.html verification failed: neither vendored vis-network marker nor large-canvas payload found"
+        )
+    if "Content-Security-Policy" not in html_text:
+        raise RuntimeError("graph.html verification failed: CSP meta tag missing")
+    if "unpkg.com" in html_text or "https://cdn." in html_text:
+        raise RuntimeError("graph.html verification failed: external CDN script reference remains")
+    if re.search(r"<script[^>]+src=", html_text, re.IGNORECASE):
+        raise RuntimeError("graph.html verification failed: external <script src=...> tag remains")
+    if ".innerHTML" in html_text:
+        # Strip inline vendor script before scanning graphify wrapper JS
+        wrapper_only = re.sub(
+            r"<script>/\* vendored vis-network@.*?</script>",
+            "",
+            html_text,
+            flags=re.DOTALL,
+        )
+        if ".innerHTML" in wrapper_only:
+            raise RuntimeError("graph.html verification failed: .innerHTML sink remains in wrapper JS")
+
+
 def sanitize_graph_html(html_path: Path) -> bool:
     """Sanitize graphify HTML: DOM XSS removal, offline vendored vis-network inline, and strict CSP."""
     content = html_path.read_text(encoding="utf-8", errors="replace")
-    changed = False
-    if OLD_SHOW_INFO in content:
-        content = content.replace(OLD_SHOW_INFO, SAFE_SHOW_INFO, 1)
-        changed = True
-    if OLD_LEGEND_ITEM in content:
-        content = content.replace(OLD_LEGEND_ITEM, SAFE_LEGEND_ITEM, 1)
-        changed = True
+    original = content
+
+    if SHOW_INFO_PATTERN.search(content):
+        content = SHOW_INFO_PATTERN.sub(lambda _: SAFE_SHOW_INFO, content, count=1)
+    if EMPTY_INFO_PATTERN.search(content):
+        content = EMPTY_INFO_PATTERN.sub(lambda _: SAFE_EMPTY_INFO, content)
+    if SEARCH_CLEAR_PATTERN.search(content):
+        content = SEARCH_CLEAR_PATTERN.sub("searchResults.textContent = '';", content)
+    if LEGEND_ITEM_PATTERN.search(content):
+        content = LEGEND_ITEM_PATTERN.sub(lambda _: SAFE_LEGEND_ITEM, content, count=1)
+
     if "Content-Security-Policy" not in content and '<meta charset="UTF-8">' in content:
         content = content.replace(
             '<meta charset="UTF-8">',
             f'<meta charset="UTF-8">\n{CSP_META_TAG}',
             1,
         )
-        changed = True
+
     if CDN_SCRIPT_PATTERN.search(content):
         vis_bundle = load_verified_vis_network()
         inline_tag = (
@@ -145,7 +195,9 @@ def sanitize_graph_html(html_path: Path) -> bool:
             f"{vis_bundle}\n</script>"
         )
         content = CDN_SCRIPT_PATTERN.sub(lambda _: inline_tag, content, count=1)
-        changed = True
+
+    verify_sanitized_html(content)
+    changed = content != original
     if changed:
         html_path.write_text(content, encoding="utf-8")
     return changed
@@ -156,8 +208,18 @@ def is_test_file(rel: Path) -> bool:
     name = rel.name
     return (
         any(marker in as_posix for marker in TEST_PATH_MARKERS)
-        or name.endswith((".spec.ts", ".spec.tsx", ".test.ts", ".test.tsx", "Test.kt"))
+        or name in ("tests.rs",)
+        or name.endswith((".spec.ts", ".spec.tsx", ".test.ts", ".test.tsx", "Test.kt", "_test.rs"))
     )
+
+
+def normalize_relative_path(value: str, repo_prefix: str) -> str:
+    if not value:
+        return value
+    normalized = value.replace("\\", "/")
+    if normalized.startswith(repo_prefix):
+        return normalized[len(repo_prefix) :]
+    return normalized
 
 
 def main() -> None:
@@ -187,21 +249,37 @@ def main() -> None:
         action="store_true",
         help="Include test files in the graph corpus (default: production code only)",
     )
+    parser.add_argument(
+        "--include-untracked",
+        action="store_true",
+        help="Include untracked working-tree files in addition to git-tracked files",
+    )
+    parser.add_argument(
+        "--node-limit",
+        type=int,
+        default=10000,
+        help="Maximum node count allowed for HTML visualization (default: 10000)",
+    )
     args = parser.parse_args()
 
     repo = args.repo.resolve()
     output = args.out.resolve()
-    output.mkdir(parents=True, exist_ok=True)
+    repo_prefix = repo.as_posix().rstrip("/") + "/"
+    commit_sha = check_output(["git", "-C", str(repo), "rev-parse", "HEAD"]).decode("utf-8").strip()
 
-    raw_paths = check_output(
-        ["git", "-C", str(repo), "ls-files", "-z", "-c", "-o", "--exclude-standard"]
-    ).decode("utf-8")
+    git_cmd = ["git", "-C", str(repo), "ls-files", "-z"]
+    if args.include_untracked:
+        git_cmd.extend(["-c", "-o", "--exclude-standard"])
+    raw_paths = check_output(git_cmd).decode("utf-8")
+
     files: list[Path] = []
     for entry in raw_paths.split("\0"):
         if not entry:
             continue
         rel = Path(entry)
         if rel.parts[0].startswith(".") or rel.parts[0] == "graphify-out":
+            continue
+        if rel.name in EXCLUDED_FILENAMES:
             continue
         if rel.suffix not in CODE_EXTENSIONS:
             continue
@@ -212,6 +290,13 @@ def main() -> None:
             files.append(abs_path)
 
     data = extract(files)
+    for node in data.get("nodes", []):
+        if isinstance(node.get("source_file"), str):
+            node["source_file"] = normalize_relative_path(node["source_file"], repo_prefix)
+    for edge in data.get("edges", []):
+        if isinstance(edge.get("source_file"), str):
+            edge["source_file"] = normalize_relative_path(edge["source_file"], repo_prefix)
+
     graph = build_from_json(data)
     groups = cluster(graph)
     labels = {i: f"Community {i}" for i in groups}
@@ -231,12 +316,51 @@ def main() -> None:
         repo.name,
         suggested_questions=suggest_questions(graph, groups, labels),
     )
-    (output / "GRAPH_REPORT.md").write_text(report, encoding="utf-8")
-    to_json(graph, groups, str(output / "graph.json"))
-    html_path = output / "graph.html"
-    to_html(graph, groups, str(html_path), community_labels=labels)
-    sanitize_graph_html(html_path)
-    print(f"Generated sanitized Graphify artifacts in {output} ({len(files)} files)")
+    report = report.replace(repo_prefix, "")
+    report = f"<!-- source_repo: {repo.name} | source_revision: {commit_sha} -->\n" + report
+
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".graphify-staging-", dir=str(output.parent)) as tmp_str:
+        staging = Path(tmp_str)
+        report_path = staging / "GRAPH_REPORT.md"
+        json_path = staging / "graph.json"
+        html_path = staging / "graph.html"
+
+        report_path.write_text(report, encoding="utf-8")
+        to_json(graph, groups, str(json_path))
+
+        # Embed source revision metadata and guarantee relative paths in graph.json
+        graph_doc = json.loads(json_path.read_text(encoding="utf-8"))
+        graph_doc.setdefault("graph", {})["source_revision"] = commit_sha
+        for node in graph_doc.get("nodes", []):
+            if isinstance(node.get("source_file"), str):
+                node["source_file"] = normalize_relative_path(node["source_file"], repo_prefix)
+        json_text = json.dumps(graph_doc, ensure_ascii=False, indent=2)
+        if repo_prefix in json_text:
+            raise RuntimeError("Absolute repository path leaked into graph.json")
+        json_path.write_text(json_text, encoding="utf-8")
+
+        to_html(
+            graph,
+            groups,
+            str(html_path),
+            community_labels=labels,
+            node_limit=max(args.node_limit, graph.number_of_nodes() + 100),
+        )
+        sanitize_graph_html(html_path)
+        html_text = html_path.read_text(encoding="utf-8")
+        if repo_prefix in html_text:
+            html_text = html_text.replace(repo_prefix, "")
+            verify_sanitized_html(html_text)
+            html_path.write_text(html_text, encoding="utf-8")
+
+        for name in ("GRAPH_REPORT.md", "graph.json", "graph.html"):
+            shutil.move(str(staging / name), str(output / name))
+
+    print(
+        f"Generated sanitized Graphify artifacts in {output} "
+        f"({len(files)} files, {graph.number_of_nodes()} nodes, {graph.number_of_edges()} edges, rev {commit_sha[:7]})"
+    )
 
 
 if __name__ == "__main__":
