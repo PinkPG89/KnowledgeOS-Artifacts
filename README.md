@@ -11,11 +11,14 @@ KnowledgeOS-Artifacts/
 │       ├── candidate.json                  # Archify 아키텍처 명세 (소스 코드 라인 근거 포함)
 │       └── knowledgeos-architecture.html   # 독립 실행형 아키텍처 HTML 뷰어
 ├── graphify/
-│   ├── build.py                            # KnowledgeOS 저장소에서 Graphify 산출물 재생성 + DOM XSS 패치
+│   ├── build.py                            # KnowledgeOS 저장소에서 Graphify 산출물 재생성 + DOM XSS·오프라인 번들·CSP 패치
+│   ├── vendor/
+│   │   ├── vis-network.min.js              # SHA-256 고정 vis-network@9.1.9 UMD 오프라인 번들
+│   │   └── LICENSE-vis-network-MIT.txt     # vis-network MIT 라이선스 고지
 │   └── latest/
 │       ├── GRAPH_REPORT.md                 # 커뮤니티·God Node·지식 공백 분석 리포트
 │       ├── graph.json                      # 추출 그래프 데이터
-│       └── graph.html                      # 인터랙티브 코드 그래프 뷰어 (DOM API 안전 렌더링 적용)
+│       └── graph.html                      # 오프라인 자립형 코드 그래프 뷰어 (DOM API 안전 렌더링 + CSP 적용)
 └── scripts/
     └── sync-from-knowledgeos.sh            # 메인 저장소의 최신 산출물을 latest/로 안전 복사
 ```
@@ -49,5 +52,5 @@ open graphify/latest/graph.html
 ## 보안 및 위생 원칙
 
 - **로컬 절대 경로 및 임시 실행본 제외**: `.archify/`의 `*.finalize*.json`, `*.browser-check.json`, `review-*/` 및 `graphify-out/cache/`는 커밋하지 않습니다.
-- **`graph.html` 안전 렌더링**: `graphify/build.py`와 `sync-from-knowledgeos.sh`는 `graph.html`의 `showInfo()`/`LEGEND` 렌더링에서 무이스케이프 `innerHTML`과 인라인 `onclick`을 제거하고 `textContent` 기반 DOM API로 자동 치환합니다.
+- **`graph.html` 안전 렌더링 및 오프라인 자립**: `graphify/build.py`와 `sync-from-knowledgeos.sh`는 `graph.html`의 `showInfo()`/`LEGEND` 렌더링에서 무이스케이프 `innerHTML`과 인라인 `onclick`을 제거하고 `textContent` 기반 DOM API로 자동 치환합니다. 또한 외부 CDN(`unpkg.com`)을 제거하고 SHA-256이 검증된 로컬 `vis-network@9.1.9` UMD 번들을 인라인하며 `Content-Security-Policy` 메타 태그(`default-src 'none'; ...; connect-src 'none'`)를 삽입해 외부망 차단 환경에서도 안전하게 열람할 수 있습니다.
 - **라이선스 분리**: Archify 독립 실행 HTML에는 서드파티 아이콘 고지문이 내장되어 있으므로 메인 `KnowledgeOS` 소스 저장소와 분리 유지합니다.

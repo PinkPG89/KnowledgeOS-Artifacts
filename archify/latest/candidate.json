@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/PinkPG89/KnowledgeOS",
-      "revision": "4b17daea31c3945aa27f591487ebbd753042df95"
+      "revision": "8cfb8cae9a22565f2f7342fdde8aa7f3eb2d2220"
     }
   },
   "layout": {
@@ -166,8 +166,8 @@
       "sources": [
         {
           "path": "backend/src/lib.rs",
-          "line": 46,
-          "end_line": 57
+          "line": 28,
+          "end_line": 37
         },
         {
           "path": "backend/src/api/sync.rs",
@@ -316,9 +316,9 @@
           "end_line": 78
         },
         {
-          "path": "backend/src/infrastructure/web_account_pg.rs",
-          "line": 14,
-          "end_line": 65
+          "path": "backend/src/infrastructure/web_account_pg/mod.rs",
+          "line": 160,
+          "end_line": 210
         },
         {
           "path": "backend/src/infrastructure/object_pg.rs",
@@ -504,8 +504,8 @@
         },
         {
           "path": "backend/src/lib.rs",
-          "line": 50,
-          "end_line": 57
+          "line": 28,
+          "end_line": 37
         }
       ]
     },
@@ -578,9 +578,9 @@
       "detail": "호스팅 세션 검증 시 PostgreSQL에서 세션과 계정을 함께 조회합니다. 폐기·만료된 세션과 비활성 계정을 거부합니다.",
       "citations": [
         {
-          "path": "backend/src/infrastructure/web_account_pg.rs",
-          "line": 402,
-          "end_line": 427
+          "path": "backend/src/infrastructure/web_account_pg/auth.rs",
+          "line": 106,
+          "end_line": 148
         },
         {
           "path": "backend/src/main.rs",

@@ -3,10 +3,25 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
+import re
 from subprocess import check_output
 
 TEST_PATH_MARKERS = ("/tests/", "/__tests__/", "\\tests\\", "\\__tests__\\")
+
+VIS_NETWORK_VERSION = "9.1.9"
+VIS_NETWORK_SHA256 = "f53f833ddb9bf97efe856bb0637d4fe88f39e39999c7e94a4b8afc8de8a1a2e5"
+VENDOR_VIS_NETWORK = Path(__file__).resolve().parent / "vendor" / "vis-network.min.js"
+CDN_SCRIPT_PATTERN = re.compile(
+    r'<script\s+src="https://unpkg\.com/vis-network[^"]*"[^>]*></script>'
+)
+CSP_META_TAG = (
+    '<meta http-equiv="Content-Security-Policy" '
+    'content="default-src \'none\'; script-src \'unsafe-inline\'; '
+    'style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; '
+    'object-src \'none\'; base-uri \'none\'">'
+)
 
 OLD_SHOW_INFO = """function showInfo(nodeId) {
   const n = nodesDS.get(nodeId);
@@ -95,8 +110,19 @@ SAFE_LEGEND_ITEM = """  const dot = document.createElement('div');
   item.append(dot, labelSpan, countSpan);"""
 
 
+def load_verified_vis_network() -> str:
+    """Load the vendored vis-network UMD bundle after verifying its pinned SHA-256."""
+    raw = VENDOR_VIS_NETWORK.read_bytes()
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != VIS_NETWORK_SHA256:
+        raise RuntimeError(
+            f"vis-network vendor hash mismatch: expected {VIS_NETWORK_SHA256}, got {actual}"
+        )
+    return raw.decode("utf-8").replace("</script>", "<\\/script>")
+
+
 def sanitize_graph_html(html_path: Path) -> bool:
-    """Replace unescaped innerHTML sinks in graphify HTML with safe DOM API calls."""
+    """Sanitize graphify HTML: DOM XSS removal, offline vendored vis-network inline, and strict CSP."""
     content = html_path.read_text(encoding="utf-8", errors="replace")
     changed = False
     if OLD_SHOW_INFO in content:
@@ -104,6 +130,21 @@ def sanitize_graph_html(html_path: Path) -> bool:
         changed = True
     if OLD_LEGEND_ITEM in content:
         content = content.replace(OLD_LEGEND_ITEM, SAFE_LEGEND_ITEM, 1)
+        changed = True
+    if "Content-Security-Policy" not in content and '<meta charset="UTF-8">' in content:
+        content = content.replace(
+            '<meta charset="UTF-8">',
+            f'<meta charset="UTF-8">\n{CSP_META_TAG}',
+            1,
+        )
+        changed = True
+    if CDN_SCRIPT_PATTERN.search(content):
+        vis_bundle = load_verified_vis_network()
+        inline_tag = (
+            f"<script>/* vendored vis-network@{VIS_NETWORK_VERSION} sha256:{VIS_NETWORK_SHA256} */\n"
+            f"{vis_bundle}\n</script>"
+        )
+        content = CDN_SCRIPT_PATTERN.sub(lambda _: inline_tag, content, count=1)
         changed = True
     if changed:
         html_path.write_text(content, encoding="utf-8")
