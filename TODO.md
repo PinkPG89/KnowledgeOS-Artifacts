@@ -2,9 +2,9 @@
 
 ## 2026-12-27 최신화 기록
 
-KnowledgeOS `main` `d7765c6` 기준으로 Archify(`archify/latest/*`, 소스 참조 71건 검증 및 `validate`/`deliver`/`check`/헤드리스 Chromium `browser-check` 통과)와 Graphify(`graphify/latest/*`, 232개 추적 프로덕션 파일 · 6,148개 노드 · 16,640개 간선, 로컬 절대 경로 0건, 외부 CDN 0건, CSP 적용)를 갱신했다.
+KnowledgeOS `main` `13e0ca5` 기준으로 Archify(`archify/latest/*`, 소스 참조 71건 검증 및 `validate`/`deliver`/`check`/헤드리스 Chromium `browser-check` 통과)와 Graphify(`graphify/latest/*`, 232개 추적 프로덕션 파일 · 6,183개 노드 · 16,829개 간선, 로컬 절대 경로 0건, 외부 CDN 0건, CSP 적용)를 갱신했다.
 
-(이전 기록: `69173b5` — 70건 소스 참조, 232개 파일 · 6,118개 노드 · 16,537개 간선.)
+(이전 기록: `d7765c6` — 71건 소스 참조, 232개 파일 · 6,148개 노드 · 16,640개 간선 / `69173b5` — 70건 소스 참조, 232개 파일 · 6,118개 노드 · 16,537개 간선.)
 
 ## 2026-12-26 Mac mini 점검
 

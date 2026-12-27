@@ -4,11 +4,11 @@
   "meta": {
     "title": "KnowledgeOS 전체 시스템 아키텍처",
     "locale": "ko",
-    "output": ".archify/architecture-knowledgeos-overview-20261227-225035/knowledgeos-architecture.html",
+    "output": ".archify/architecture-knowledgeos-overview-20261227-233000/knowledgeos-architecture.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/PinkPG89/KnowledgeOS",
-      "revision": "d7765c6784aada295fa08fc556384836fd94014e"
+      "revision": "13e0ca5417c5e262e203ac21b3d8b56183ab812a"
     }
   },
   "layout": {
@@ -20,23 +20,23 @@
       "type": "frontend",
       "icon": "globe",
       "label": "React Web PWA",
-      "sublabel": "IndexedDB 캐시 · 쿠키+기기ID",
-      "detail": "React Router SPA로 문서를 편집하고 IndexedDB에 오프라인 캐시와 outbox를 격리 보관합니다. 장기 deviceToken을 저장하지 않고 HttpOnly 쿠키와 X-KnowledgeOS-Device-Id로 동기화합니다. 운영 관리자는 계정·초대·토큰을 관리할 수 있습니다.",
+      "sublabel": "IndexedDB 원자 tx · 다중 페이지 Sync",
+      "detail": "React Router SPA로 문서를 편집하고 IndexedDB 단일 트랜잭션으로 본문과 outbox를 원자 저장하며, 작업 ID별 영수증 반영과 next_after_entity_id 다중 페이지·has_more 동기화를 HttpOnly 쿠키+기기ID로 수행합니다.",
       "sources": [
         {
           "path": "frontend/src/services/offlineSyncStore.ts",
-          "line": 180,
-          "end_line": 195
+          "line": 250,
+          "end_line": 295
+        },
+        {
+          "path": "frontend/src/services/syncClient.ts",
+          "line": 360,
+          "end_line": 445
         },
         {
           "path": "frontend/src/services/syncHttpClient.ts",
-          "line": 100,
-          "end_line": 145
-        },
-        {
-          "path": "frontend/src/react/workspace/Workspace.tsx",
-          "line": 116,
-          "end_line": 156
+          "line": 125,
+          "end_line": 160
         }
       ]
     },
@@ -84,8 +84,8 @@
         },
         {
           "path": "backend/src/infrastructure/sync_store/client.rs",
-          "line": 302,
-          "end_line": 360
+          "line": 513,
+          "end_line": 560
         }
       ]
     },
@@ -94,8 +94,8 @@
       "type": "frontend",
       "icon": "mobile",
       "label": "Galaxy Tab 앱",
-      "sublabel": "S-Pen · Keystore AES-GCM",
-      "detail": "S-Pen 필기와 다중 노트를 로컬 Vault에 저장하며 기기 토큰을 AndroidKeyStore AES-256-GCM으로 암호화해 /api/sync/v1 양방향 동기화와 멱등 Ink 게시를 수행합니다.",
+      "sublabel": "S-Pen Ink 충돌 보존 · Keystore",
+      "detail": "S-Pen 필기와 다중 노트를 로컬 Vault에 저장하며 Keystore AES-256-GCM 기기 토큰으로 다중 페이지 스냅샷·has_more 증분 동기화 및 Ink 유형 보존 충돌 해결을 수행합니다.",
       "sources": [
         {
           "path": "apps/galaxy/app/src/main/kotlin/dev/pinkpg/knowledgeos/galaxy/storage/DeviceTokenCipher.kt",
@@ -103,14 +103,14 @@
           "end_line": 65
         },
         {
-          "path": "apps/galaxy/app/src/main/kotlin/dev/pinkpg/knowledgeos/galaxy/storage/VaultPersistenceCodec.kt",
-          "line": 165,
-          "end_line": 212
+          "path": "apps/galaxy/app/src/main/kotlin/dev/pinkpg/knowledgeos/galaxy/storage/LocalVaultRepository.kt",
+          "line": 298,
+          "end_line": 365
         },
         {
           "path": "apps/galaxy/app/src/main/kotlin/dev/pinkpg/knowledgeos/galaxy/sync/PortableVaultSyncEngine.kt",
-          "line": 36,
-          "end_line": 85
+          "line": 206,
+          "end_line": 275
         }
       ]
     },
@@ -364,13 +364,13 @@
       "citations": [
         {
           "path": "frontend/src/services/syncHttpClient.ts",
-          "line": 100,
-          "end_line": 145
+          "line": 125,
+          "end_line": 160
         },
         {
           "path": "frontend/src/services/syncClient.ts",
-          "line": 155,
-          "end_line": 225
+          "line": 150,
+          "end_line": 230
         }
       ]
     },
@@ -429,8 +429,8 @@
         },
         {
           "path": "apps/galaxy/app/src/main/kotlin/dev/pinkpg/knowledgeos/galaxy/sync/PortableVaultSyncEngine.kt",
-          "line": 49,
-          "end_line": 74
+          "line": 206,
+          "end_line": 275
         }
       ]
     },
@@ -704,8 +704,8 @@
       "dot": "cyan",
       "title": "원본 보존 & 다중 페이지 동기화",
       "items": [
-        "Local Core는 원격 이동·삭제 시 기존 경로 최종 상태를 재검사하고 CP949 등 비-UTF-8 원본을 충돌로 보존하며, 새 파일 게시 후 구 파일 제거와 2PC 저널 복구를 수행합니다.",
-        "Desktop은 next_after_entity_id 전체 페이지와 has_more 증분을 16MiB 청크로 나눠 수신하며 마지막 청크에서만 커서를 확정해 중단·재시작과 다른 기기 변경을 보존합니다."
+        "Local Core는 원격 이동·삭제 최종 재검사, CP949 비-UTF-8 원본 보존, 새 파일 게시 후 구 파일 제거와 2PC 저널 복구를 모듈화된 sync_store 경로로 수행합니다.",
+        "Desktop·PWA·Galaxy 모두 next_after_entity_id 다중 페이지 스냅샷, 재스냅샷 삭제 캐시 정리·격리, has_more 증분 추격, PWA 단일 tx 원자 저장 및 Galaxy Ink 충돌 유형 보존을 적용합니다."
       ]
     },
     {
