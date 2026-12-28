@@ -4,11 +4,11 @@
   "meta": {
     "title": "KnowledgeOS 전체 시스템 아키텍처",
     "locale": "ko",
-    "output": ".archify/architecture-knowledgeos-overview-20261227-233000/knowledgeos-architecture.html",
+    "output": ".archify/architecture-knowledgeos-overview-20261228-231000/knowledgeos-architecture.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/PinkPG89/KnowledgeOS",
-      "revision": "13e0ca5417c5e262e203ac21b3d8b56183ab812a"
+      "revision": "adcd61c61fd43941c3531322a8e3c1bf6f42dcf4"
     }
   },
   "layout": {
@@ -49,8 +49,8 @@
       "sources": [
         {
           "path": "apps/desktop/src/main.rs",
-          "line": 18,
-          "end_line": 53
+          "line": 48,
+          "end_line": 81
         },
         {
           "path": "apps/desktop/src/api.rs",
@@ -69,13 +69,13 @@
       "type": "backend",
       "icon": "server",
       "label": "내장 Local Core",
-      "sublabel": "127.0.0.1:0 · 2PC 저널 · CP949 보존",
-      "detail": "Desktop 앱이 자식 프로세스로 기동하는 루프백 전용 코어입니다. commit_cursor 지연 확정, 원격 이동·삭제 시 기존 경로 최종 재검사, CP949 등 비-UTF-8 원본 보존과 2PC 저널 복구를 담당합니다.",
+      "sublabel": "127.0.0.1:0 · 선행 journal · CP949 보존",
+      "detail": "Desktop 앱이 자식 프로세스로 기동하는 루프백 전용 코어입니다. commit_cursor 지연 확정, 원격 이동·삭제 실패 차단(미존재와 실제 삭제 실패 분리), CP949 비-UTF-8 원본 보존과 선행 journal 장애 복구(기록→파일 작업→DB 완료→중단 시 재대조)를 담당합니다.",
       "sources": [
         {
           "path": "apps/desktop/src/local_core.rs",
-          "line": 102,
-          "end_line": 160
+          "line": 115,
+          "end_line": 180
         },
         {
           "path": "backend/src/api/sync_local.rs",
@@ -84,8 +84,8 @@
         },
         {
           "path": "backend/src/infrastructure/sync_store/client.rs",
-          "line": 513,
-          "end_line": 560
+          "line": 1122,
+          "end_line": 1215
         }
       ]
     },
@@ -162,7 +162,7 @@
       "sublabel": "REST · /sync/v1 · /health · /ready",
       "tag": "core",
       "emphasis": true,
-      "detail": "호스팅 모드에서는 /api/sync/v1/local/*를 미마운트하고, 공개 /api/health(내부 경로 제거)와 /api/ready(필수/선택 의존성 분리·저하 처리), 차분 동기화 및 AI 초안 보호를 제공합니다.",
+      "detail": "호스팅 모드에서는 /api/sync/v1/local/*를 미마운트하고, 공개 /api/health(내부 경로 제거)와 /api/ready(필수 vault 쓰기 4KiB 프로브·hosted_auth → 503 / 선택 의존성 → 200 degraded), 차분 동기화 및 AI 초안 보호를 제공합니다.",
       "sources": [
         {
           "path": "backend/src/lib.rs",
@@ -171,8 +171,8 @@
         },
         {
           "path": "backend/src/api/health.rs",
-          "line": 43,
-          "end_line": 95
+          "line": 106,
+          "end_line": 163
         },
         {
           "path": "backend/src/api/sync.rs",
@@ -384,8 +384,8 @@
       "citations": [
         {
           "path": "apps/desktop/src/local_core.rs",
-          "line": 125,
-          "end_line": 165
+          "line": 135,
+          "end_line": 180
         },
         {
           "path": "apps/desktop/src/sync.rs",
@@ -569,8 +569,8 @@
         },
         {
           "path": "backend/src/state.rs",
-          "line": 149,
-          "end_line": 172
+          "line": 185,
+          "end_line": 208
         }
       ]
     },
@@ -659,7 +659,7 @@
       "to": "state_sqlite",
       "label": "FTS5 · Sync · Object (WAL)",
       "variant": "emphasis",
-      "detail": "index.sqlite, object-catalog.sqlite, sync-state.sqlite를 WAL 및 busy_timeout(5s)으로 기록하고 2PC 저널 복구와 보존 상한 정리 시 재스냅샷을 유도합니다.",
+      "detail": "index.sqlite, object-catalog.sqlite, sync-state.sqlite를 WAL 및 busy_timeout(5s)으로 기록하고 선행 journal 장애 복구(중단 시 재대조)와 보존 상한 정리 시 재스냅샷을 유도합니다.",
       "citations": [
         {
           "path": "backend/src/infrastructure/sync_store/schema.rs",
@@ -668,8 +668,8 @@
         },
         {
           "path": "backend/src/infrastructure/sync_store/client.rs",
-          "line": 92,
-          "end_line": 160
+          "line": 90,
+          "end_line": 120
         },
         {
           "path": "backend/src/infrastructure/sync_store/server.rs",
@@ -704,7 +704,7 @@
       "dot": "cyan",
       "title": "원본 보존 & 다중 페이지 동기화",
       "items": [
-        "Local Core는 원격 이동·삭제 최종 재검사, CP949 비-UTF-8 원본 보존, 새 파일 게시 후 구 파일 제거와 2PC 저널 복구를 모듈화된 sync_store 경로로 수행합니다.",
+        "Local Core는 원격 삭제·이동 실패 차단(NotFound vs 실제 삭제 오류 분리), CP949 비-UTF-8 원본 보존, 새 파일 게시 후 구 파일 제거와 선행 journal 장애 복구(기록→파일 작업→DB 완료→중단 재대조)를 sync_store 경로로 수행합니다.",
         "Desktop·PWA·Galaxy 모두 next_after_entity_id 다중 페이지 스냅샷, 재스냅샷 삭제 캐시 정리·격리, has_more 증분 추격, PWA 단일 tx 원자 저장 및 Galaxy Ink 충돌 유형 보존을 적용합니다."
       ]
     },
@@ -720,7 +720,7 @@
       "dot": "amber",
       "title": "운영 프로브 분리 & 단일 Writer",
       "items": [
-        "공개 /api/health에서 내부 경로를 제거하고 /api/ready에서 필수(vault·hosted_auth → 503)와 선택(search·sync·object → 200 degraded) 의존성을 분리해 k3s/Docker 프로브를 정렬했습니다.",
+        "공개 /api/health에서 내부 경로를 제거하고 /api/ready에서 필수(vault 읽기·쓰기 필수 구성 4KiB 쓰기 프로브·hosted_auth → 503)와 선택(search·sync·object → 200 degraded) 의존성을 분리해 k3s/Docker 프로브를 정렬했습니다.",
         "Nginx 보안 헤더·Rate Limit·sw.js no-cache, k3s 단일 Writer(Recreate · readOnlyRootFilesystem)와 PostgreSQL Bounded Pool·TLS를 유지합니다."
       ]
     }

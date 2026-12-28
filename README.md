@@ -7,6 +7,9 @@
 ```text
 KnowledgeOS-Artifacts/
 ├── archify/
+│   ├── analysis/
+│   │   ├── candidate.archify.md                     # Archify Explainer 프로젝트 분석 결과서 원본
+│   │   └── knowledgeos-project-analysis-report.html # 오프라인 자립형 프로젝트 분석 결과서 HTML
 │   └── latest/
 │       ├── candidate.json                  # Archify 아키텍처 명세 (소스 코드 라인 근거 포함)
 │       └── knowledgeos-architecture.html   # 독립 실행형 아키텍처 HTML 뷰어

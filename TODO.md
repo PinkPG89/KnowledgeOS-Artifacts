@@ -1,5 +1,12 @@
 # KnowledgeOS-Artifacts TODO
 
+## 2026-12-28 최신화 및 프로젝트 분석 결과서 생성
+
+KnowledgeOS `main` `adcd61c` 기준으로 아래 두 Archify 산출물을 갱신·검증했다.
+
+- **전체 아키텍처 다이어그램 (`archify/latest/*`)**: 커밋 `adcd61c` 기준 소스 참조 71건 검증, 선행 journal 장애 복구 및 `/api/ready` Vault 쓰기 프로브 반영, `validate`/`deliver`/`check`/헤드리스 Chromium `browser-check` 통과.
+- **4개 모듈 코드 분석 및 통합 결과서 (`archify/analysis/*`)**: 깨끗한 `adcd61c` 작업 트리에서 4개 서브프로젝트(`backend` Rust 116파일·48,845 LOC, `apps/desktop` Rust 23파일·13,244 LOC, `frontend` TypeScript 40파일·8,470 LOC[테스트·생성 18건 제외], `apps/galaxy` Kotlin 17파일·4,668 LOC[테스트·생성 10건 제외] — 총 196파일·75,227 LOC, 파싱 오류 0건, 경고 24건, 정보 57건, 4개 모듈 모두 기본 `failOn=warning` 기준 `attention`·검사 실패)를 분석하고, Archify Explainer 결과서(`candidate.archify.md`, `knowledgeos-project-analysis-report.html`)를 생성·검증했다. 소스 참조 19건 행 범위·내용 대조, 로컬 절대 경로 0건, `validate`/`deliver`/`check` 0 경고 및 오프라인 Chromium(1440px·390px·다크 모드·단계별 안내) 시각·동작 검증을 통과했다.
+
 ## 2026-12-27 최신화 기록
 
 KnowledgeOS `main` `13e0ca5` 기준으로 Archify(`archify/latest/*`, 소스 참조 71건 검증 및 `validate`/`deliver`/`check`/헤드리스 Chromium `browser-check` 통과)와 Graphify(`graphify/latest/*`, 232개 추적 프로덕션 파일 · 6,183개 노드 · 16,829개 간선, 로컬 절대 경로 0건, 외부 CDN 0건, CSP 적용)를 갱신했다.
